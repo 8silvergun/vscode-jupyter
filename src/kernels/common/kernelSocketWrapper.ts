@@ -99,7 +99,17 @@ export function KernelSocketWrapper<T extends ClassType<IWebSocketLike>>(SuperCl
                 // b) Event fires
                 // c) Next message happens after this one (so this side can handle the message before another event goes through)
                 this.msgChain = this.msgChain
-                    .then(() => Promise.all(this.receiveHooks.map((p) => p(args[0]))))
+                    .then(() =>
+                        Promise.all(
+                            this.receiveHooks.map(async (hook) => {
+                                try {
+                                    await hook(args[0]);
+                                } catch (e) {
+                                    logger.error(`Exception in kernel receive hook: ${e}`);
+                                }
+                            })
+                        )
+                    )
                     .then(() => superHandler(event, ...args))
                     .catch((e) => logger.error(`Exception while handling messages: ${e}`));
                 // True value indicates there were handlers. We definitely have 'message' handlers.
